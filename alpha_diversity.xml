@@ -1,0 +1,242 @@
+<tool id="alpha_diversity" name="Alpha Diversity" version="1.0.0" profile="21.05">
+    <description>Calculate alpha diversity indices with statistical testing and visualization</description>
+    <requirements>
+        <requirement type="package" version="1.44.0">bioconductor-phyloseq</requirement>
+        <requirement type="package" version="2.6_6">r-vegan</requirement>
+        <requirement type="package" version="3.5.1">r-ggplot2</requirement>
+        <requirement type="package" version="0.6.0">r-ggpubr</requirement>
+        <requirement type="package" version="1.1.4">r-dplyr</requirement>
+        <requirement type="package" version="1.3.1">r-tidyr</requirement>
+        <requirement type="package" version="1.7.1">r-optparse</requirement>
+    </requirements>
+    <command detect_errors="exit_code"><![CDATA[
+Rscript '${__tool_directory__}/alpha_diversity.R'
+    --input_type '${input.input_type}'
+    #if str($input.input_type) == "phyloseq":
+        --phyloseq_rds '${input.phyloseq_rds}'
+    #else:
+        --otu_table '${input.otu_table}'
+        --metadata '${input.metadata}'
+        #if $input.tree_file:
+            --tree_file '${input.tree_file}'
+        #end if
+        --taxa_are_rows ${input.taxa_are_rows}
+    #end if
+    --indices '${",".join(str($indices).split(","))}'
+    --grouping_variable '${grouping_variable}'
+    --stat_test '${stat_test}'
+    --color_scheme '${plot_options.color_scheme}'
+    --point_overlay ${plot_options.point_overlay}
+    --jitter_width ${plot_options.jitter_width}
+    --show_signif ${plot_options.show_signif}
+    --plot_width ${plot_options.plot_width}
+    --plot_height ${plot_options.plot_height}
+    --output_diversity '${output_diversity}'
+    --output_stats '${output_stats}'
+    --output_plot '${output_plot}'
+    ]]></command>
+    <inputs>
+        <conditional name="input">
+            <param name="input_type" type="select" label="Input data type">
+                <option value="phyloseq" selected="true">Phyloseq RDS object</option>
+                <option value="tabular">Tabular OTU table + Metadata</option>
+            </param>
+            <when value="phyloseq">
+                <param name="phyloseq_rds" type="data" format="rds,rdata" label="Phyloseq RDS file"
+                       help="A phyloseq object saved as RDS containing at minimum an OTU table and sample data."/>
+            </when>
+            <when value="tabular">
+                <param name="otu_table" type="data" format="tabular,tsv" label="OTU/ASV count table"
+                       help="Tab-separated table with taxa as rows and samples as columns (or vice versa). First column is taxon ID."/>
+                <param name="metadata" type="data" format="tabular,tsv" label="Sample metadata"
+                       help="Tab-separated table with sample IDs as the first column matching OTU table column names."/>
+                <param name="tree_file" type="data" format="newick,nhx,nwk" optional="true"
+                       label="Phylogenetic tree (optional)"
+                       help="Newick-format tree required only for Faith's Phylogenetic Diversity (PD)."/>
+                <param name="taxa_are_rows" type="boolean" truevalue="TRUE" falsevalue="FALSE"
+                       checked="true" label="Taxa are rows in OTU table"
+                       help="Check if rows represent taxa and columns represent samples."/>
+            </when>
+        </conditional>
+
+        <param name="indices" type="select" multiple="true" label="Diversity indices to calculate"
+               help="Select one or more alpha diversity indices.">
+            <option value="Shannon" selected="true">Shannon</option>
+            <option value="Simpson" selected="true">Simpson</option>
+            <option value="InvSimpson">Inverse Simpson</option>
+            <option value="Chao1">Chao1</option>
+            <option value="ACE">ACE</option>
+            <option value="Observed" selected="true">Observed Species</option>
+            <option value="Fisher">Fisher's Alpha</option>
+            <option value="Pielou">Pielou Evenness</option>
+            <option value="PD">Faith's Phylogenetic Diversity (requires tree)</option>
+        </param>
+
+        <param name="grouping_variable" type="text" label="Grouping variable"
+               help="Name of the column in sample metadata to use for group comparisons (e.g., Treatment, BodySite).">
+            <validator type="empty_field" message="A grouping variable must be specified."/>
+        </param>
+
+        <param name="stat_test" type="select" label="Statistical test">
+            <option value="kruskal" selected="true">Kruskal-Wallis (non-parametric, overall)</option>
+            <option value="wilcoxon">Wilcoxon rank-sum (pairwise, non-parametric)</option>
+            <option value="anova">ANOVA (parametric, overall)</option>
+            <option value="tukey">Tukey HSD (parametric, pairwise)</option>
+        </param>
+
+        <section name="plot_options" title="Plot Customization" expanded="false">
+            <param name="color_scheme" type="select" label="Color palette">
+                <option value="Set2" selected="true">Set2</option>
+                <option value="Set1">Set1</option>
+                <option value="Set3">Set3</option>
+                <option value="Paired">Paired</option>
+                <option value="Dark2">Dark2</option>
+                <option value="Accent">Accent</option>
+                <option value="Pastel1">Pastel1</option>
+                <option value="Pastel2">Pastel2</option>
+            </param>
+            <param name="point_overlay" type="boolean" truevalue="TRUE" falsevalue="FALSE"
+                   checked="true" label="Overlay data points on box plots"/>
+            <param name="jitter_width" type="float" value="0.2" min="0.0" max="0.5"
+                   label="Jitter width for data points"/>
+            <param name="show_signif" type="boolean" truevalue="TRUE" falsevalue="FALSE"
+                   checked="true" label="Show significance brackets/annotations"/>
+            <param name="plot_width" type="float" value="10" min="4" max="30"
+                   label="Plot width (inches)"/>
+            <param name="plot_height" type="float" value="7" min="4" max="30"
+                   label="Plot height (inches)"/>
+        </section>
+    </inputs>
+
+    <outputs>
+        <data name="output_diversity" format="tabular" label="${tool.name}: Diversity Table on ${on_string}"/>
+        <data name="output_stats" format="tabular" label="${tool.name}: Statistical Results on ${on_string}"/>
+        <data name="output_plot" format="pdf" label="${tool.name}: Box Plots on ${on_string}"/>
+    </outputs>
+
+    <tests>
+        <!-- Test 1: Tabular input with default indices and Kruskal-Wallis -->
+        <test expect_num_outputs="3">
+            <conditional name="input">
+                <param name="input_type" value="tabular"/>
+                <param name="otu_table" value="test_otu_table.tsv" ftype="tabular"/>
+                <param name="metadata" value="test_metadata.tsv" ftype="tabular"/>
+                <param name="taxa_are_rows" value="TRUE"/>
+            </conditional>
+            <param name="indices" value="Shannon,Simpson,Observed"/>
+            <param name="grouping_variable" value="Treatment"/>
+            <param name="stat_test" value="kruskal"/>
+            <output name="output_diversity" ftype="tabular">
+                <assert_contents>
+                    <has_text text="SampleID"/>
+                    <has_text text="Shannon"/>
+                    <has_text text="Simpson"/>
+                    <has_text text="Observed"/>
+                    <has_n_columns min="5"/>
+                </assert_contents>
+            </output>
+            <output name="output_stats" ftype="tabular">
+                <assert_contents>
+                    <has_text text="Kruskal-Wallis"/>
+                    <has_text text="P_value"/>
+                </assert_contents>
+            </output>
+            <output name="output_plot" ftype="pdf">
+                <assert_contents>
+                    <has_size min="1000"/>
+                </assert_contents>
+            </output>
+        </test>
+        <!-- Test 2: Tabular input with Wilcoxon pairwise -->
+        <test expect_num_outputs="3">
+            <conditional name="input">
+                <param name="input_type" value="tabular"/>
+                <param name="otu_table" value="test_otu_table.tsv" ftype="tabular"/>
+                <param name="metadata" value="test_metadata.tsv" ftype="tabular"/>
+                <param name="taxa_are_rows" value="TRUE"/>
+            </conditional>
+            <param name="indices" value="Shannon,Chao1"/>
+            <param name="grouping_variable" value="Treatment"/>
+            <param name="stat_test" value="wilcoxon"/>
+            <output name="output_diversity" ftype="tabular">
+                <assert_contents>
+                    <has_text text="Shannon"/>
+                    <has_text text="Chao1"/>
+                </assert_contents>
+            </output>
+            <output name="output_stats" ftype="tabular">
+                <assert_contents>
+                    <has_text text="Wilcoxon"/>
+                </assert_contents>
+            </output>
+            <output name="output_plot" ftype="pdf">
+                <assert_contents>
+                    <has_size min="1000"/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+
+    <help><![CDATA[
+.. class:: infomark
+
+**What it does**
+
+This tool calculates alpha diversity indices from microbial community data (OTU/ASV tables)
+and performs statistical comparisons between sample groups.
+
+------
+
+**Input formats**
+
+Two input modes are supported:
+
+1. **Phyloseq RDS**: A saved phyloseq object (``readRDS()``-compatible) containing at minimum
+   an OTU table and sample metadata.
+2. **Tabular**: Separate tab-delimited OTU count table and sample metadata file.
+   Optionally provide a Newick phylogenetic tree for Faith's PD.
+
+------
+
+**Diversity Indices**
+
+- **Shannon**: Entropy-based measure accounting for both abundance and evenness.
+- **Simpson**: Probability that two randomly chosen individuals belong to different species.
+- **Inverse Simpson**: Reciprocal of the Simpson index; higher values = more diversity.
+- **Chao1**: Non-parametric richness estimator emphasising rare species.
+- **ACE**: Abundance-based Coverage Estimator of species richness.
+- **Observed**: Simple count of observed species / ASVs.
+- **Fisher's Alpha**: Log-series-based diversity measure.
+- **Pielou Evenness**: Shannon index normalised by log(Observed); measures equitability.
+- **Faith's PD**: Sum of branch lengths in the phylogenetic tree spanning the community (requires a tree).
+
+------
+
+**Statistical Tests**
+
+- **Kruskal-Wallis**: Non-parametric test for overall group differences.
+- **Wilcoxon rank-sum**: Pairwise non-parametric comparisons with BH correction.
+- **ANOVA**: Parametric overall test (assumes normality).
+- **Tukey HSD**: Parametric pairwise comparisons following ANOVA.
+
+------
+
+**Outputs**
+
+1. **Diversity Table** (TSV): Per-sample values for each selected diversity index.
+2. **Statistical Results** (TSV): Test statistics, p-values, and significance codes.
+3. **Box Plots** (PDF): Faceted box plots of each index grouped by the chosen variable.
+    ]]></help>
+
+    <citations>
+        <citation type="doi">10.1371/journal.pone.0061217</citation>
+        <citation type="doi">10.18129/B9.bioc.phyloseq</citation>
+        <citation type="bibtex">@article{oksanen2022vegan,
+            title={vegan: Community Ecology Package},
+            author={Oksanen, Jari and others},
+            year={2022},
+            note={R package version 2.6-4},
+            url={https://CRAN.R-project.org/package=vegan}
+        }</citation>
+    </citations>
+</tool>

@@ -1,0 +1,15 @@
+categories:
+  - Metagenomics
+description: Calculate alpha diversity indices with statistical testing and visualization
+  for microbial community data.
+homepage_url: https://github.com/weiwei12456/galaxy-tools
+long_description: |
+  Calculates multiple alpha diversity indices (Shannon, Simpson, Inverse Simpson,
+  Chao1, ACE, Observed, Fisher, Pielou evenness, Faith's PD) from OTU/ASV tables
+  or phyloseq objects. Performs statistical group comparisons (Kruskal-Wallis,
+  Wilcoxon, ANOVA, Tukey HSD) and generates publication-ready box plots with
+  significance annotations.
+name: alpha_diversity
+owner: weiwei12456
+remote_repository_url: https://github.com/weiwei12456/galaxy-tools/tree/main/alpha_diversity
+type: unrestricted
